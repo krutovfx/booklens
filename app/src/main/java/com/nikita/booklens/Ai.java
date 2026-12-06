@@ -29,6 +29,23 @@ public class Ai {
         "добавь в конце строку, начинающуюся с «Проверка факта:».";
 
     public static String ask(Context ctx, JSONArray history) throws Exception {
+        // бесплатный роутер выбирает модель случайно; если ответ пустой — пробуем ещё раз
+        Exception last = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                return once(ctx, history);
+            } catch (EmptyAnswer e) {
+                last = e;
+            }
+        }
+        throw new Exception("модель трижды ответила пустотой. Попробуйте ещё раз или переключитесь на DeepSeek");
+    }
+
+    static class EmptyAnswer extends Exception {
+        EmptyAnswer(String m) { super(m); }
+    }
+
+    private static String once(Context ctx, JSONArray history) throws Exception {
         String base = MainActivity.pref(ctx, "url", MainActivity.DEF_URL).replaceAll("/+$", "");
         String model = MainActivity.pref(ctx, "model", MainActivity.DEF_MODEL);
         String key = MainActivity.key(ctx);
@@ -41,15 +58,19 @@ public class Ai {
         c.setRequestMethod("POST");
         c.setDoOutput(true);
         c.setConnectTimeout(20000);
-        c.setReadTimeout(120000);
+        c.setReadTimeout(180000);
         c.setRequestProperty("Content-Type", "application/json");
         c.setRequestProperty("Authorization", "Bearer " + key);
         c.setRequestProperty("X-Title", "Knizhny AI");
 
         JSONObject body = new JSONObject()
             .put("model", model)
-            .put("max_tokens", 1200)
+            .put("max_tokens", 4000)
             .put("messages", msgs);
+        if (base.contains("openrouter")) {
+            // просим «думающие» модели думать недолго и не присылать размышления
+            body.put("reasoning", new JSONObject().put("effort", "low").put("exclude", true));
+        }
         try (OutputStream os = c.getOutputStream()) {
             os.write(body.toString().getBytes(StandardCharsets.UTF_8));
         }
@@ -75,11 +96,15 @@ public class Ai {
         }
 
         JSONObject r = new JSONObject(raw);
+        JSONObject topErr = r.optJSONObject("error");
+        if (topErr != null) throw new EmptyAnswer(topErr.optString("message", "ошибка модели"));
         JSONArray choices = r.optJSONArray("choices");
-        if (choices == null || choices.length() == 0) throw new Exception("пустой ответ модели");
+        if (choices == null || choices.length() == 0) throw new EmptyAnswer("пустой ответ");
         JSONObject m = choices.getJSONObject(0).optJSONObject("message");
         String text = m == null || m.isNull("content") ? "" : m.optString("content", "");
-        if (text.trim().isEmpty()) throw new Exception("модель ничего не ответила, попробуйте ещё раз");
-        return text.trim();
+        // некоторые модели оборачивают размышления в <think>…</think> прямо в тексте
+        text = text.replaceAll("(?s)<think>.*?</think>", "").trim();
+        if (text.isEmpty()) throw new EmptyAnswer("пустой ответ");
+        return text;
     }
 }
