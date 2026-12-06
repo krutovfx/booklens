@@ -5,12 +5,16 @@
         android:label="Книжный ИИ"
         android:icon="@android:drawable/ic_menu_info_details"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity
+            android:name=".ReaderActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".MainActivity" android:exported="false" android:label="Настройки" />
         <activity
             android:name=".ExplainActivity"
             android:exported="true"
