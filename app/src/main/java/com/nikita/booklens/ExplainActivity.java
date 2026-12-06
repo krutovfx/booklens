@@ -37,6 +37,8 @@ public class ExplainActivity extends Activity {
     private final JSONArray history = new JSONArray();
 
     private String selected = "";
+    private String ctx = "";
+    private String bookTitle = "";
     private TextView answer;
     private EditText input;
     private Button explainBtn, askBtn;
@@ -53,6 +55,9 @@ public class ExplainActivity extends Activity {
         CharSequence t = in.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT);
         if (t == null) t = in.getCharSequenceExtra(Intent.EXTRA_TEXT);
         selected = t == null ? "" : t.toString().trim();
+        String c0 = in.getStringExtra("ctx"), t0 = in.getStringExtra("title");
+        ctx = c0 == null ? "" : c0.trim();
+        bookTitle = t0 == null ? "" : t0.trim();
 
         Window w = getWindow();
         w.setGravity(Gravity.BOTTOM);
@@ -147,6 +152,10 @@ public class ExplainActivity extends Activity {
             askBtn.setEnabled(false);
         } else if (selected.isEmpty()) {
             explainBtn.setEnabled(false);
+        } else if ("ask".equals(in.getStringExtra("mode"))) {
+            input.setHint("Что вы хотите узнать об этом?");
+            input.requestFocus();
+            w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
     }
 
@@ -182,7 +191,9 @@ public class ExplainActivity extends Activity {
         askBtn.setEnabled(false);
         try {
             String content = history.length() == 0
-                ? "Выделенный фрагмент из книги:\n«" + selected + "»\n\n" +
+                ? (bookTitle.isEmpty() ? "" : "Книга: «" + bookTitle + "»\n") +
+                  (ctx.isEmpty() ? "" : "Текст вокруг выделенного (для понимания контекста):\n\"\"\"" + ctx + "\"\"\"\n\n") +
+                  "Выделенный фрагмент:\n«" + selected + "»\n\n" +
                   (shownQuestion == null ? instruction : "Вопрос читателя: " + instruction +
                    "\nОтветь по делу, 2–6 предложений.")
                 : instruction + "\n\nОтветь коротко, 2–5 предложений.";
